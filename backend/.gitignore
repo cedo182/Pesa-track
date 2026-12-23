@@ -1,0 +1,22 @@
+# dependencies
+/node_modules
+
+# environment files
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+
+# logs
+*.log
+backend.log
+backend2.log
+run.log
+
+# debug
+npm-debug.log*
+
+# Local data store — customer PII and financial data
+# (anchored to this directory, so matches backend/data/)
+/data/

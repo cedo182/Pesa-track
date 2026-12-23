@@ -1,0 +1,520 @@
+// use prisma-8
+
+// PesaTrack PostgreSQL Schema
+// Financial Management SaaS - Multi-tenant Architecture
+//
+// Monetary values: All amounts stored as integer minor units (e.g., KSh 1,250.50 = 125050)
+// IDs: Database-generated UUIDs via @onCreate(uuid())
+// Timestamps: createdAt and updatedAt on all financial models
+
+// ============================================================
+// 1. USERS
+// ============================================================
+model User {
+  id            String    @id @onCreate(uuid())
+  email         String    @unique
+  passwordHash  String
+  firstName     String?
+  lastName      String?
+  phone         String?
+  avatarUrl     String?
+  isActive      Boolean   @default(true)
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @onCreate(now()) @onUpdate(now())
+
+  workspaces    WorkspaceMember[]
+  transactions  Transaction[]
+  savingsGoals  SavingsGoal[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  createdCustomers         Customer[]
+  createdSuppliers         Supplier[]
+  createdSales             Sale[]
+  createdInvoices          Invoice[]
+  createdPayments          Payment[]
+  createdDebtsReceivables  DebtOrReceivable[]
+
+  @@index([email])
+}
+
+// ============================================================
+// 2. WORKSPACES
+// ============================================================
+model Workspace {
+  id          String   @id @onCreate(uuid())
+  name        String
+  slug        String   @unique
+  description String?
+  currency    String   @default("KES")
+  country     String   @default("KE")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+
+  members          WorkspaceMember[]
+  transactions     Transaction[]
+  categories       Category[]
+  accounts         Account[]
+  budgets          Budget[]
+  savingsGoals     SavingsGoal[]
+  customers        Customer[]
+  suppliers        Supplier[]
+  sales            Sale[]
+  invoices         Invoice[]
+  payments         Payment[]
+  debtsReceivables DebtOrReceivable[]
+  subscriptions    Subscription[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+
+  @@index([slug])
+  @@index([isActive])
+}
+
+// ============================================================
+// 3. WORKSPACE MEMBERS
+// ============================================================
+model WorkspaceMember {
+  id          String   @id @onCreate(uuid())
+  workspaceId String
+  userId      String
+  role        String   @default("member") // owner, admin, member, viewer
+  joinedAt    DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([workspaceId])
+  @@index([userId])
+}
+
+// ============================================================
+// 4. CATEGORIES
+// ============================================================
+model Category {
+  id          String   @id @onCreate(uuid())
+  workspaceId String
+  name        String
+  type        String   @default("expense") // income | expense
+  color       String   @default("#10b981")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+
+  @@index([workspaceId])
+  @@index([type])
+}
+
+// ============================================================
+// 5. ACCOUNTS
+// ============================================================
+model Account {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  name          String
+  type          String   @default("wallet") // wallet | bank | mobile_money | cash
+  currency      String   @default("KES")
+  balanceMinor  Int      @default(0) // integer minor units
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([workspaceId])
+  @@index([type])
+}
+
+// ============================================================
+// 6. TRANSACTIONS
+// ============================================================
+model Transaction {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  userId        String
+  categoryId    String?
+  accountId     String?
+  type          String   // income | expense
+  amountMinor   Int      // integer minor units (e.g., 125050 = KSh 1,250.50)
+  description   String
+  date          DateTime
+  reference     String?  // external reference (invoice ID, etc.)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  account    Account?  @relation(fields: [accountId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([type])
+  @@index([date])
+  @@index([categoryId])
+  @@index([accountId])
+}
+
+// ============================================================
+// 7. BUDGETS
+// ============================================================
+model Budget {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  categoryId    String
+  name          String
+  limitMinor    Int      // integer minor units
+  spentMinor    Int      @default(0) // integer minor units
+  period        String   @default("monthly") // monthly | quarterly | yearly
+  startDate     DateTime
+  endDate       DateTime?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id])
+
+  @@index([workspaceId])
+  @@index([categoryId])
+  @@index([period])
+  @@index([isActive])
+}
+
+// ============================================================
+// 8. SAVINGS GOALS
+// ============================================================
+model SavingsGoal {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  userId        String
+  name          String
+  category      String   // Education | Emergency Fund | Business | Travel | Technology | Personal | Other
+  targetAmount  Int      // integer minor units
+  currentAmount Int      @default(0) // integer minor units
+  targetDate    DateTime
+  description   String?
+  status        String   @default("Active") // Active | Completed
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contributions SavingsContribution[]
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([status])
+}
+
+// ============================================================
+// 9. SAVINGS CONTRIBUTIONS
+// ============================================================
+model SavingsContribution {
+  id            String   @id @onCreate(uuid())
+  savingsGoalId String
+  amountMinor   Int      // integer minor units
+  contributedAt DateTime @default(now())
+  note          String?
+
+  savingsGoal   SavingsGoal @relation(fields: [savingsGoalId], references: [id], onDelete: Cascade)
+
+  @@index([savingsGoalId])
+  @@index([contributedAt])
+}
+
+// ============================================================
+// 10. CUSTOMERS
+// ============================================================
+model Customer {
+  id          String   @id @onCreate(uuid())
+  workspaceId String
+  name        String
+  email       String?
+  phone       String?
+  address     String?
+  isActive    Boolean  @default(true)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUser    User?       @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  sales            Sale[]
+  invoices         Invoice[]
+  debtsReceivables DebtOrReceivable[]
+  charges          CustomerCharge[]
+  customerPayments CustomerPayment[]
+
+  @@index([workspaceId])
+  @@index([email])
+}
+
+// ============================================================
+// 10A. CUSTOMER CHARGES
+// ============================================================
+model CustomerCharge {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  customerId    String
+  amountMinor   Int      // integer minor units (e.g., 125050 = KSh 1,250.50)
+  currency      String   @default("KES")
+  chargeDate    DateTime // date of the charge
+  description   String?
+  reference     String?  // invoice/receipt reference
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace  Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([customerId])
+  @@index([chargeDate])
+}
+
+// ============================================================
+// 10B. CUSTOMER PAYMENTS
+// ============================================================
+model CustomerPayment {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  customerId    String
+  amountMinor   Int      // integer minor units (e.g., 125050 = KSh 1,250.50)
+  currency      String   @default("KES")
+  paymentMethod String   // cash | mobile_money | bank_transfer | cheque | card
+  paymentDate   DateTime // date the payment was received
+  description   String?
+  reference     String?  // receipt / transaction reference
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customer  Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([customerId])
+  @@index([paymentMethod])
+  @@index([paymentDate])
+}
+
+// ============================================================
+// 11. SUPPLIERS
+// ============================================================
+model Supplier {
+  id          String   @id @onCreate(uuid())
+  workspaceId String
+  name        String
+  email       String?
+  phone       String?
+  address     String?
+  isActive    Boolean  @default(true)
+  createdBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUser    User?       @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  debtsReceivables DebtOrReceivable[]
+
+  @@index([workspaceId])
+  @@index([email])
+}
+
+// ============================================================
+// 12. SALES
+// ============================================================
+model Sale {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  customerId    String?
+  amountMinor   Int      // integer minor units
+  currency      String   @default("KES")
+  status        String   @default("completed") // completed | pending | cancelled | refunded
+  saleDate      DateTime
+  description   String?
+  reference     String?  // invoice ID, receipt number, etc.
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUser User?    @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  invoices   Invoice[]
+
+  @@index([workspaceId])
+  @@index([customerId])
+  @@index([status])
+  @@index([saleDate])
+}
+
+// ============================================================
+// 13. INVOICES
+// ============================================================
+model Invoice {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  customerId    String
+  saleId        String?
+  invoiceNumber String
+  amountMinor   Int      // integer minor units
+  currency      String   @default("KES")
+  status        String   @default("draft") // draft | sent | paid | overdue | cancelled | refunded
+  issueDate     DateTime
+  dueDate       DateTime?
+  paidAt        DateTime?
+  description   String?
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUser User?   @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  customer  Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sale      Sale?     @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  payments  Payment[]
+
+  @@index([workspaceId])
+  @@index([customerId])
+  @@unique([workspaceId, invoiceNumber])
+  @@index([status])
+  @@index([dueDate])
+}
+
+// ============================================================
+// 14. PAYMENTS
+// ============================================================
+model Payment {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  invoiceId     String?
+  amountMinor   Int      // integer minor units
+  currency      String   @default("KES")
+  method        String   @default("cash") // cash | mobile_money | bank_transfer | cheque | card
+  reference     String?  // transaction reference, MPESA code, etc.
+  paidAt        DateTime @default(now())
+  description   String?
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUser User?   @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  invoice   Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([invoiceId])
+  @@index([method])
+  @@index([paidAt])
+}
+
+// ============================================================
+// 15. DEBTS AND RECEIVABLES
+// ============================================================
+model DebtOrReceivable {
+  id              String   @id @onCreate(uuid())
+  workspaceId     String
+  customerId      String?
+  supplierId      String?
+  type            String   // receivable | payable
+  amountMinor     Int      // integer minor units
+  currency        String   @default("KES")
+  status          String   @default("outstanding") // outstanding | partially_paid | paid | written_off
+  dueDate         DateTime?
+  description     String?
+  reference       String?  // invoice ID, loan agreement, etc.
+  createdBy       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdByUser User?   @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+  customer  Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  supplier  Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([customerId])
+  @@index([supplierId])
+  @@index([type])
+  @@index([status])
+}
+
+// ============================================================
+// 16. NOTIFICATIONS
+// ============================================================
+model Notification {
+  id          String   @id @onCreate(uuid())
+  workspaceId String
+  userId      String
+  title       String
+  message     String
+  type        String   @default("info") // info | warning | success | error
+  isRead      Boolean  @default(false)
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([isRead])
+}
+
+// ============================================================
+// 17. SUBSCRIPTIONS
+// ============================================================
+model Subscription {
+  id            String   @id @onCreate(uuid())
+  workspaceId   String
+  plan          String   @default("free") // free | starter | professional | enterprise
+  status        String   @default("active") // active | expired | cancelled | past_due
+  amountMinor   Int      // integer minor units
+  currency      String   @default("KES")
+  startDate     DateTime
+  endDate       DateTime?
+  autoRenew     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@index([status])
+}
+
+// ============================================================
+// 18. AUDIT LOGS
+// ============================================================
+model AuditLog {
+  id          String   @id @onCreate(uuid())
+  workspaceId String?
+  userId      String?
+  action      String   // create | update | delete | restore
+  entity      String   // model name (e.g., "Transaction", "SavingsGoal")
+  entityId    String   // ID of affected record
+  oldValues   Json?    // previous state (for updates/deletes)
+  newValues   Json?    // new state (for creates/updates)
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId])
+  @@index([userId])
+  @@index([entity])
+  @@index([createdAt])
+}

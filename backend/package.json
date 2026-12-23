@@ -1,0 +1,32 @@
+{
+  "name": "pesatrack-backend",
+  "version": "1.0.0",
+  "description": "PesaTrack Financial Management SaaS Backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "pesatrack",
+    "finance",
+    "financial-management",
+    "saas"
+  ],
+  "author": "PesaTrack",
+  "license": "ISC",
+  "dependencies": {
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "prisma": "^8.0.0-rc.43"
+  }
+}

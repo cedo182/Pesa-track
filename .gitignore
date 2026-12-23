@@ -1,0 +1,77 @@
+# =============================================================================
+# PesaTrack Root .gitignore
+# GitHub Data Protection — Step 8E
+# Read-only audit: protects secrets, PII, financial data, and build output.
+# Does NOT ignore source code, tests, package manifests, or all JSON files.
+# =============================================================================
+
+# Dependencies (all levels)
+node_modules
+
+# Environment files — never commit real secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Build output
+.next/
+out/
+dist/
+build/
+/.nuxt
+
+# Test coverage
+coverage
+
+# Local data store — customer PII and financial data (backend JSON database)
+/backend/data/
+
+# Local database files and backups
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db-wal
+*.db-shm
+*.dump
+*.bak
+*.backup
+
+# Private keys and certificates
+*.key
+*.pem
+*.crt
+*.cert
+*.p12
+*.pfx
+*.jks
+
+# Operating-system generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# TypeScript / Next.js generated
+*.tsbuildinfo
+next-env.d.ts
+
+# Vercel
+.vercel
